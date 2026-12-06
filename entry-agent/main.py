@@ -16,6 +16,7 @@ from camera import Camera, list_available_cameras
 from card_readers import CardReaders
 from config import data_file, load_config
 from offline_queue import OfflineQueue
+from speed_test import SpeedTest
 from monitor_stream import monitor_stream_loop
 from ui import GateMonitorWindow, set_app_user_model_id
 
@@ -402,7 +403,8 @@ def _report_camera(lane_name, api_client, camera, live, last):
     threading.Thread(target=send, daemon=True).start()
 
 
-def scan_loop(config, api_client, camera, ui, stop_event, test_run=None, live=None, direction=lanes.ENTRY):
+def scan_loop(config, api_client, camera, ui, stop_event, test_run=None, live=None, direction=lanes.ENTRY,
+              speed_test=None):
     """Runs continuously on its own thread: samples a frame and checks every
     face in it against every enrolled face (1:N search per face) - this is
     the primary gate check, no card tap required, and handles several
@@ -416,7 +418,10 @@ def scan_loop(config, api_client, camera, ui, stop_event, test_run=None, live=No
     test_run (the capstone test mode, test_mode.py) only watches: it gets
     each frame's capture and answer times and the answer, and the frame is
     marked as a test frame for the backend - nothing else changes. The
-    entrance camera only."""
+    entrance camera only.
+
+    speed_test (the automatic speed test, speed_test.py) only watches too,
+    on both cameras - and the frame stays a normal one (a real entry)."""
     # The backend sends its current Settings-page values with every answer,
     # so a change made on the dashboard reaches this gate monitor within a
     # frame or two - no restart. Only passed on to the UI when they change.
@@ -472,12 +477,17 @@ def scan_loop(config, api_client, camera, ui, stop_event, test_run=None, live=No
                 )
                 if r is not None
             ]
+            # The answer is ready to draw - the guard sees it on the next
+            # screen refresh (~66 ms).
+            t_answer = time.perf_counter()
             if test_run is not None:
-                # The answer is ready to draw - the guard sees it on the next
-                # screen refresh (~66 ms).
-                test_run.on_frame(t_frame, time.perf_counter(), response, image_size, camera.capture_size(),
-                                  t_sent=t_sent)
+                test_run.on_frame(t_frame, t_answer, response, image_size, camera.capture_size(), t_sent=t_sent)
             ui.show_recognitions(recognitions, _extract_image_size(response, image_size), direction)
+            if speed_test is not None and speed_test.running:
+                try:
+                    speed_test.on_frame(direction, t_frame, t_answer, response, image_bytes)
+                except Exception:
+                    traceback.print_exc()  # the test must never stop the gate
         except requests.RequestException:
             # No offline queueing here - a stale queued frame from a live scan
             # has no value once connectivity returns; just keep sampling.
@@ -698,6 +708,11 @@ def main():
         if index in camera_names:
             camera_select.remember(camera_names[index], place=camera_select.place_of(cameras, index))
 
+    # The automatic speed test (speed_test.py) - switched on and off with the
+    # "Speed test" button in the gate monitor's status bar; both cameras'
+    # scan loops tell it what they see.
+    speed_test = SpeedTest(data_file("gate-speed-test"))
+
     # The exit camera (lanes.py): only once one has been chosen in the gate
     # monitor's "Cameras & card readers" window - remembered by name, like
     # the entrance camera. Without one this gate records entries only, as
@@ -718,7 +733,7 @@ def main():
             print(f"WARNING: exit camera unavailable ({exc})", file=sys.stderr)
         exit_lane.update(camera=exit_camera, stop=exit_stop, index=index)
         threading.Thread(target=scan_loop, args=(config, exit_api, exit_camera, monitor, exit_stop, None, exit_live,
-                                                 lanes.EXIT), daemon=True).start()
+                                                 lanes.EXIT), kwargs={"speed_test": speed_test}, daemon=True).start()
         threading.Thread(target=monitor_stream_loop, args=(lanes.lane(config.gate_location, lanes.EXIT), exit_api,
                                                            exit_camera, exit_stop), daemon=True).start()
         monitor.show_exit_feed(exit_camera.get_preview_frame, exit_camera.capture_size, exit_camera.measured_fps,
@@ -982,6 +997,11 @@ def main():
         camera.stop()
         stop_exit_camera()
         _write_last_session_summary(config, monitor)
+        # A speed test still on: its results and summary.txt are kept.
+        try:
+            speed_test.stop()
+        except Exception:
+            traceback.print_exc()
         # Whoever was on duty here goes off duty with the gate monitor, so
         # the next entries aren't credited to someone who has left.
         shift_id = monitor.current_shift_id()
@@ -1020,6 +1040,7 @@ def main():
         on_sound_change=_save_sound_volume,
         on_find_person=find_person,
         on_let_in=let_in,
+        speed_test=speed_test,
     )
     monitor.set_reader_status(readers.status())
     # The exit camera chosen last time, if it's plugged in (and isn't the
@@ -1067,7 +1088,8 @@ def main():
         test_mode.TestWindow(monitor, test_run, api_client, results_folder)
 
     threading.Thread(
-        target=scan_loop, args=(config, api_client, camera, monitor, stop_event, test_run, live), daemon=True
+        target=scan_loop, args=(config, api_client, camera, monitor, stop_event, test_run, live),
+        kwargs={"speed_test": speed_test}, daemon=True,
     ).start()
     # The dashboard's Cameras page: this gate's live picture, sent only while
     # an Admin is watching it (monitor_stream.py).

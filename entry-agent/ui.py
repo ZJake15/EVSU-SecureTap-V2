@@ -188,6 +188,8 @@ ICONS = {
     "speaker-none": "\ue44e",
     "speaker-slash": "\ue45a",
     "play": "\ue3d0",
+    # The automatic speed test's button (speed_test.py)
+    "timer": "\ue492",
 }
 
 
@@ -1342,7 +1344,15 @@ class GateMonitorWindow:
                  get_camera_size=None, get_camera_fps=None, on_exit_camera_change=None, on_reader_setup=None,
                  layout="split", on_layout_change=None, on_face_scan=None, dual_mode="side",
                  on_refresh_cameras=None, sound_volume=1.0, on_sound_change=None, on_find_person=None,
-                 on_let_in=None):
+                 on_let_in=None, speed_test=None):
+        # The automatic speed test (speed_test.SpeedTest, main.py's): the
+        # "Speed test" button in the status bar switches it on and off; while
+        # it's on, a small box in the corner shows how it's going.
+        self._speed_test = speed_test
+        self._speed_button = None
+        self._speed_box = None
+        self._speed_job = None
+        self._speed_summary = None
         # on_refresh_cameras() -> (options, entrance index, exit index) or
         # None: main.py lists the cameras again when "Cameras & card readers"
         # opens, so one plugged in since the start can be picked.
@@ -1686,7 +1696,104 @@ class GateMonitorWindow:
 
         self._sound_button = tool("speaker-high", "", self._toggle_sound_menu)
         tool("question", None, self._open_guide)
+        if self._speed_test is not None:
+            self._speed_button = tool("timer", "Speed test", self._toggle_speed_test)
+            self._refresh_speed_button()
         self._refresh_sound_button()
+
+    # ---- the automatic speed test (speed_test.py) ----------------------------
+
+    SPEED_TICK_MS = 250
+
+    def _refresh_speed_button(self):
+        """"Speed test" - or, while it runs, red "Speed test ON · Stop"."""
+        if self._speed_button is None:
+            return
+        frame, glyph, word = self._speed_button
+        running = self._speed_test.running
+        bg, fg = (DANGER, "white") if running else (SURFACE, INK)
+        frame.configure(fg_color=bg, border_color=DANGER if running else INK_400)
+        glyph.configure(text_color=fg, fg_color=bg)
+        word.configure(text="Speed test ON · Stop" if running else "Speed test", text_color=fg, fg_color=bg)
+
+    def _toggle_speed_test(self):
+        if self._speed_test.running:
+            self._stop_speed_test()
+            return
+        try:
+            self._speed_test.start()
+        except OSError as exc:
+            messagebox.showerror("Speed test", f"Couldn't make the results folder:\n{exc}", parent=self.window)
+            return
+        self._show_speed_box()
+        self._refresh_speed_button()
+        self._speed_tick()
+
+    def _stop_speed_test(self):
+        if self._speed_job is not None:
+            self.window.after_cancel(self._speed_job)
+            self._speed_job = None
+        summary = self._speed_test.stop()
+        if self._speed_box is not None:
+            self._speed_box["frame"].destroy()
+            self._speed_box = None
+        self._refresh_speed_button()
+        if summary is not None:
+            import gate_tools
+
+            if self._speed_summary is not None:
+                self._speed_summary.close()
+            self._speed_summary = gate_tools.SpeedTestSummary(
+                self, summary, lambda: setattr(self, "_speed_summary", None))
+
+    def _show_speed_box(self):
+        """The small box in the bottom-left corner, over the camera, while
+        the speed test runs."""
+        frame = ctk.CTkFrame(self.window, fg_color=INK, corner_radius=10, border_width=2, border_color=DANGER)
+        head = ctk.CTkFrame(frame, fg_color="transparent")
+        head.pack(fill="x", padx=14, pady=(10, 2))
+        self._icon_label(head, "timer", 16, "white", fg_color=INK).pack(side="left", padx=(0, 6))
+        self._label(head, "SPEED TEST RUNNING", (COND_BOLD, 14), "white", fg_color=INK).pack(side="left")
+        last = self._label(frame, "", (FONT_MONO_MEDIUM, 15), "white", anchor="w", justify="left", fg_color=INK)
+        last.pack(fill="x", padx=14)
+        totals = self._label(frame, "", (FONT_MONO, 14), "white", anchor="w", justify="left", fg_color=INK)
+        totals.pack(fill="x", padx=14, pady=(0, 10))
+        frame.place(relx=0.0, rely=1.0, x=self._s["pad"] + 14, y=-(self._s["foot_h"] + 32), anchor="sw")
+        frame.lift()
+        self._speed_box = {"frame": frame, "last": last, "totals": totals, "shown": None}
+        self._render_speed_box()
+
+    def _render_speed_box(self):
+        box = self._speed_box
+        if box is None:
+            return
+        snap = self._speed_test.snapshot()
+        shown = (snap["count"], snap["no_result"], snap["last"])
+        if shown == box["shown"]:
+            return  # nothing new - no redraw
+        box["shown"] = shown
+        last = snap["last"]
+        if last is None:
+            last_text = "Waiting for a face..."
+        else:
+            seconds, result, camera = last
+            last_text = (f"Last: {seconds:.2f} s  {result} ({camera})" if seconds is not None
+                         else f"Last: {result} ({camera})")
+        average = f"{snap['average']:.2f} s" if snap["average"] is not None else "-"
+        box["last"].configure(text=last_text)
+        box["totals"].configure(text=f"Average {average} · {snap['count']} people · no result {snap['no_result']}")
+        box["frame"].lift()
+
+    def _speed_tick(self):
+        self._speed_job = None
+        if self._closed or not self._speed_test.running:
+            return
+        try:
+            self._speed_test.tick()
+            self._render_speed_box()
+        except Exception:
+            traceback.print_exc()
+        self._speed_job = self.window.after(self.SPEED_TICK_MS, self._speed_tick)
 
     def _refresh_sound_button(self):
         """The speaker button: its icon and "70%" - or "Muted · 14 min"."""

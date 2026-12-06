@@ -13,6 +13,9 @@
                      minutes" - they come back by themselves.
   New camera         "Use it as the exit camera?" when a second camera is
                      plugged in at a gate without one (main.py).
+  Speed test summary when the "Speed test" button is switched off: how
+                     many people, how fast, and where the results are
+                     (speed_test.py).
 
 Each is opened by GateMonitorWindow (ui.py) and uses its fonts, colours and
 helpers, the way layouts.py does.
@@ -357,6 +360,8 @@ GUIDE_BUTTONS = (
     ("On duty / Sign in", "Who is on duty here. Click it to sign in or out."),
     ("Speaker", f"Alert sound volume, or mute for {MUTE_MINUTES} minutes - they come back by themselves."),
     ("?", "This guide."),
+    ("Speed test", "Times every face from when the camera first sees it to the answer on screen, until you click it "
+                   "again. Entries stay real. Results are saved in a spreadsheet with a small photo of each face."),
 )
 
 
@@ -562,3 +567,74 @@ class ExitCameraQuestion:
         if self.top.winfo_exists():
             self.top.destroy()
         self._answer(choice)
+
+
+# ---- Speed test summary ----------------------------------------------------------
+
+
+class SpeedTestSummary:
+    """Shown when the speed test is switched off - summary from
+    speed_test.SpeedTest.stop()."""
+
+    def __init__(self, monitor, summary, on_close):
+        import speed_test
+
+        self.m = m = monitor
+        self._on_close = on_close
+        self.folder = summary["folder"]
+        top = ctk.CTkToplevel(m.window)
+        top.title("Speed test results")
+        top.configure(fg_color=SURFACE)
+        top.resizable(False, False)
+        top.transient(m.window)
+        top.protocol("WM_DELETE_WINDOW", self.close)
+        top.bind("<Escape>", lambda _e: self.close())
+        self.top = top
+        body = ctk.CTkFrame(top, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=28, pady=22)
+        head = ctk.CTkFrame(body, fg_color="transparent")
+        head.pack(fill="x")
+        m._icon_label(head, "timer", 26, MAROON).pack(side="left", padx=(0, 10))
+        m._label(head, "Speed test results", (SEMI_BOLD, 22), INK, anchor="w").pack(side="left")
+
+        def secs(value):
+            return f"{value:.2f} s" if value is not None else "-"
+
+        big = ctk.CTkFrame(body, fg_color=CANVAS, corner_radius=8)
+        big.pack(fill="x", pady=(14, 10))
+        for column, (label, value) in enumerate((
+            ("PEOPLE TIMED", str(summary["people"])),
+            ("AVERAGE", secs(summary["average"])),
+            ("FASTEST", secs(summary["fastest"])),
+            ("SLOWEST", secs(summary["slowest"])),
+            ("NO RESULT", str(summary["no_result"])),
+        )):
+            cell = ctk.CTkFrame(big, fg_color="transparent")
+            cell.grid(row=0, column=column, padx=14, pady=10, sticky="w")
+            m._label(cell, label, (COND_BOLD, 12), INK_600, anchor="w", fg_color=CANVAS).pack(fill="x")
+            m._label(cell, value, (FONT_MONO, 20), DANGER if label == "NO RESULT" and summary["no_result"] else INK,
+                     anchor="w", fg_color=CANVAS).pack(fill="x")
+
+        # Everything else, as in summary.txt (minus its title lines).
+        details = "\n".join(speed_test.summary_lines(summary)[3:])
+        m._label(body, details, (FONT_MONO, 13), INK, anchor="w", justify="left").pack(fill="x")
+        m._label(body, f"Saved in: {self.folder}", (FONT, 13), INK_600, anchor="w", justify="left",
+                 wraplength=620).pack(fill="x", pady=(12, 0))
+        buttons = ctk.CTkFrame(body, fg_color="transparent")
+        buttons.pack(fill="x", pady=(16, 0))
+        _button(buttons, "Open results folder", self._open_folder, primary=True, width=190).pack(side="left")
+        _button(buttons, "Close", self.close, width=90).pack(side="right")
+        _center_on(top, m.window)
+
+    def _open_folder(self):
+        try:
+            import os
+
+            os.startfile(self.folder)
+        except OSError:
+            pass
+
+    def close(self):
+        if self.top.winfo_exists():
+            self.top.destroy()
+        self._on_close()

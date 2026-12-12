@@ -46,6 +46,12 @@ CAPTURE_KEYS = ("camera_resolution", "camera_fps", "camera_exposure", "backlight
 # brightness. DirectShow stays the fallback - for a camera Media Foundation
 # doesn't list (DirectShow-only virtual cameras) or can't get frames from.
 MSMF, DSHOW = "Media Foundation", "DirectShow"
+# Starts in a row with no frames before giving up on Media Foundation. One
+# isn't enough: next to the EMEET on the same USB controller the Rapoo failed
+# to start 4 times in 6 (error 0xC00D3704, out of hardware resources), then
+# ran at 23-27 fps once it did - while DirectShow gives it only raw 720p at
+# 7 fps, a picture that freezes for seconds.
+MSMF_TRIES = 6
 # CAP_PROP_AUTO_EXPOSURE's (on, off) values - each driver has its own. Many
 # cameras read it back as -1 whatever it is (the EMEET does), so its "own"
 # mode can't be remembered and put back - Auto switches automatic exposure on.
@@ -106,9 +112,10 @@ class Camera:
         self._frame_times = deque(maxlen=90)  # for the measured frame rate
         self._driver = None  # MSMF or DSHOW, once open
         self._frames_since_open = 0
-        # Media Foundation opened this camera but gave no frames - DirectShow
-        # from then on (until another camera is chosen).
-        self._msmf_failed = False
+        # Media Foundation opened this camera but gave no frames, this many
+        # times in a row - DirectShow from MSMF_TRIES on (until another camera
+        # is chosen).
+        self._msmf_failures = 0
 
     def start(self):
         """No camera plugged in (or the wrong index configured) is a real,
@@ -133,7 +140,7 @@ class Camera:
         near-instantly, it doesn't hang waiting for a device that isn't
         there."""
         cap = None
-        msmf_index = None if self._msmf_failed else _media_foundation_index(self.index)
+        msmf_index = None if self._msmf_failures >= MSMF_TRIES else _media_foundation_index(self.index)
         if msmf_index is not None:
             cap, self._driver = cv2.VideoCapture(msmf_index, cv2.CAP_MSMF), MSMF
             if not cap.isOpened():
@@ -293,7 +300,7 @@ class Camera:
         # The old camera's own exposure/backlight/focus values mean nothing
         # for the new one - Auto must put back the new camera's.
         self._originals = {}
-        self._msmf_failed = False
+        self._msmf_failures = 0
         self._close_after_failure()
         self._next_open_attempt = 0.0
 
@@ -353,7 +360,7 @@ class Camera:
                     consecutive_failures += 1
                     if consecutive_failures >= MAX_CONSECUTIVE_READ_FAILURES:
                         if self._driver == MSMF and not self._frames_since_open:
-                            self._msmf_failed = True  # opened, but never a frame: DirectShow next time
+                            self._msmf_failures += 1  # opened, but never a frame
                         self._close_after_failure()
                         consecutive_failures = 0
                     else:
@@ -361,6 +368,7 @@ class Camera:
                     continue
 
                 consecutive_failures = 0
+                self._msmf_failures = 0
                 self._frames_since_open += 1
                 self._frame_times.append(time.monotonic())
                 with self._lock:

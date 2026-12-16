@@ -63,10 +63,12 @@ COINIT_APARTMENTTHREADED = 2  # how comtypes (pygrabber) starts COM - a thread c
 # right now" (unplugged mid-session) with the same retry loop, since from
 # here they look identical: cv2.VideoCapture just won't open.
 RECONNECT_INTERVAL_SECONDS = 3.0
-# Consecutive failed reads (at ~0.1s apart - see _run_loop) before treating
-# the device as genuinely gone rather than one dropped frame. ~2s of nothing
-# but failures is well past what a real, still-connected webcam ever does.
-MAX_CONSECUTIVE_READ_FAILURES = 20
+# Seconds with no good frame before the camera is let go of and reconnected,
+# rather than waited out as a dropped frame. Counted in time, not failed
+# reads: a Media Foundation read that gets no frame waits 10 s before it fails
+# (OpenCV 4.14 has no shorter timeout for it), so the 20 failed reads this used
+# to be left a stalled Rapoo frozen for over 3 minutes (2026-12-14 log).
+STALL_SECONDS = 2.0
 
 
 class Camera:
@@ -335,7 +337,7 @@ class Camera:
         frames while connected, and periodically retrying the connection
         while not. Runs on its own thread so a slow/hanging open attempt
         can never freeze the Tk UI or the scan loop."""
-        consecutive_failures = 0
+        last_good = time.monotonic()  # the last good frame, or when the camera opened
         last_error_logged = float("-inf")
         # This thread looks the camera's name up through COM (pygrabber,
         # Media Foundation) - each thread has to start COM for itself.
@@ -351,23 +353,25 @@ class Camera:
                     if now >= self._next_open_attempt:
                         self._next_open_attempt = now + RECONNECT_INTERVAL_SECONDS
                         self._try_open()
+                        last_good = time.monotonic()
                     else:
                         time.sleep(0.1)
                     continue
 
                 success, frame = self._cap.read()
                 if not success:
-                    consecutive_failures += 1
-                    if consecutive_failures >= MAX_CONSECUTIVE_READ_FAILURES:
+                    stalled = time.monotonic() - last_good
+                    if stalled >= STALL_SECONDS:
                         if self._driver == MSMF and not self._frames_since_open:
                             self._msmf_failures += 1  # opened, but never a frame
+                        else:
+                            print(f"camera {self.index}: no picture for {stalled:.0f} s, reconnecting")
                         self._close_after_failure()
-                        consecutive_failures = 0
                     else:
                         time.sleep(0.1)
                     continue
 
-                consecutive_failures = 0
+                last_good = time.monotonic()
                 self._msmf_failures = 0
                 self._frames_since_open += 1
                 self._frame_times.append(time.monotonic())
@@ -391,7 +395,6 @@ class Camera:
                     self._cap = None
                     with self._lock:
                         self._latest_frame = None
-                consecutive_failures = 0
                 self._next_open_attempt = time.monotonic() + RECONNECT_INTERVAL_SECONDS
                 time.sleep(0.5)
 

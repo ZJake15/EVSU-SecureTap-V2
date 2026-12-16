@@ -409,19 +409,19 @@ NARROW_SIZES = {
     # header, stats, Split
     "header": 72, "pad": 24, "pad_t": 12, "pad_b": 12, "seal": 40, "title": 26, "sub": 13, "clock": 26,
     "date": 12, "badge": 20, "hero": 44, "stat": 34, "stat_label": 13, "stat_pad": 16, "col_gap": 20, "gap": 10,
-    "log_title": 17, "strip": 38, "banner_title": 22, "banner_sub": 16, "feat_thumb": 88, "feat_name": 24,
+    "log_title": 17, "strip": 38, "feat_thumb": 88, "feat_name": 24,
     "feat_conf": 30, "feat_pad": 10, "band": 36, "feat_word": 17, "row_name": 19, "row_word": 16, "row_thumb": 56,
     "row_pad": 7, "meta": 13, "dept": 13, "tag": 16, "tab": 15, "cap": 12, "strip_f": 14, "strip_stat_l": 12,
     "strip_stat_v": 18,
     # the card reader's pill on the camera
     "tap_f": 20, "tap_i": 22, "tap_px": 14, "tap_py": 8, "tap_edge": 12,
-    # banner bar (Verify wall, Entrance + Exit), thin stats row
-    "banner_h": 46, "banner_t": 22, "banner_s": 16, "banner_i": 26, "thin_v": 22, "thin_gap": 22,
+    # thin stats row
+    "thin_v": 22, "thin_gap": 22,
     # Verify wall
     "v_head": 38, "v_head_t": 17, "v_time": 13, "v_pad": 10, "v_gap": 12, "v_tile_w": 105, "v_tile_h": 140,
     "v_name": 21, "v_id": 14, "v_dept": 13, "pip_w": 236, "pip_h": 156, "pip_strip": 24, "pip_photo": 52,
     # Full camera
-    "f_top": 48, "f_stat_v": 22, "f_banner": 60, "f_banner_t": 26, "f_card_w": 460, "f_photo": 84, "f_name": 24,
+    "f_top": 48, "f_stat_v": 22, "f_card_w": 460, "f_photo": 84, "f_name": 24,
     "f_conf": 26, "tick_h": 76, "chip_p": 48, "chip_f": 14,
     # Filmstrip
     "film_h": 208, "film_w": 164, "film_gap": 10, "film_photo": 78, "film_name": 16, "film_bar": 28, "film_tag": 13,
@@ -436,15 +436,15 @@ NARROW_SIZES = {
 WIDE_SIZES = {
     "header": 96, "pad": 42, "pad_t": 20, "pad_b": 16, "seal": 52, "title": 40, "sub": 16, "clock": 40,
     "date": 14, "badge": 26, "hero": 64, "stat": 52, "stat_label": 14, "stat_pad": 28, "col_gap": 42, "gap": 14,
-    "log_title": 20, "strip": 48, "banner_title": 28, "banner_sub": 20, "feat_thumb": 150, "feat_name": 36,
+    "log_title": 20, "strip": 48, "feat_thumb": 150, "feat_name": 36,
     "feat_conf": 48, "feat_pad": 16, "band": 46, "feat_word": 22, "row_name": 26, "row_word": 20, "row_thumb": 80,
     "row_pad": 10, "meta": 16, "dept": 15, "tag": 20, "tab": 20, "cap": 14, "strip_f": 16, "strip_stat_l": 13,
     "strip_stat_v": 22,
     "tap_f": 26, "tap_i": 28, "tap_px": 20, "tap_py": 12, "tap_edge": 20,
-    "banner_h": 56, "banner_t": 28, "banner_s": 20, "banner_i": 32, "thin_v": 30, "thin_gap": 34,
+    "thin_v": 30, "thin_gap": 34,
     "v_head": 48, "v_head_t": 22, "v_time": 16, "v_pad": 16, "v_gap": 22, "v_tile_w": 180, "v_tile_h": 240,
     "v_name": 30, "v_id": 18, "v_dept": 16, "pip_w": 340, "pip_h": 222, "pip_strip": 30, "pip_photo": 72,
-    "f_top": 64, "f_stat_v": 30, "f_banner": 76, "f_banner_t": 34, "f_card_w": 640, "f_photo": 124, "f_name": 34,
+    "f_top": 64, "f_stat_v": 30, "f_card_w": 640, "f_photo": 124, "f_name": 34,
     "f_conf": 36, "tick_h": 100, "chip_p": 64, "chip_f": 17,
     "film_h": 272, "film_w": 212, "film_gap": 12, "film_photo": 118, "film_name": 20, "film_bar": 36, "film_tag": 16,
     "dual_h": 556, "inset_w": 420, "inset_h": 262, "m_row_thumb": 64, "m_row_name": 22, "m_pad": 10, "dir_w": 56,
@@ -548,27 +548,6 @@ LOG_KINDS = {
                              "word": "NOT ENROLLED · REFUSED", "sec": True},
 }
 
-# The alarm banner docked at the top of the video panel - only for the two
-# events that also sound the alarm. A covered face deliberately gets no
-# banner (and no sound): it's shown as a label on the face itself, so the
-# live view is never blocked for something a person fixes by lowering a hand.
-ALERTS = {
-    "unknown": {
-        "color": CAUTION, "icon": "user-circle-dashed", "title": "UNKNOWN PERSON",
-        "sub": "Not recognized — check this person at the gate",
-    },
-    "spoof": {
-        "color": DANGER, "icon": "warning-octagon", "title": "SPOOF SUSPECTED",
-        "sub": "Photo or screen held to the camera — not a live face",
-    },
-    # Settings page: "Alert on repeated unknown faces".
-    "repeated": {
-        "color": CAUTION, "icon": "user-circle-dashed", "title": "SAME UNKNOWN PERSON AGAIN",
-        "sub": "Seen again and again at this gate — check this person",
-    },
-}
-
-
 class _KeyBurst:
     """Tells a card tap apart from a person typing into a text box. The card
     reader "types" its whole number in a few hundredths of a second - keys
@@ -626,12 +605,11 @@ PATTERN_WORDS = {
 class _Feed:
     """One camera's video panel on the gate monitor: the entrance camera's,
     and beside it the exit camera's when the gate has one (lanes.py). Each
-    keeps its own picture, face boxes and caption; the alarm banner shows on
-    the panel of the camera it's about. Sizes, fonts and the banner state
-    come from the window (`monitor`).
+    keeps its own picture, face boxes and caption. Sizes and fonts come from
+    the window (`monitor`).
 
     The canvas paints the whole panel itself - dark rounded body, the top
-    strip (LIVE row or alarm banner) and the feed - as ONE composited image
+    strip (the LIVE row) and the feed - as ONE composited image
     each frame, its corners rounded off in the canvas color (see
     compose_panel). Overlay text is drawn straight onto the canvas on top of
     that, never as CTkLabel widgets: a widget can't show the live video
@@ -689,19 +667,17 @@ class _Feed:
         self._drawn_placement = None
         self.setup()
 
-    def setup(self, compact=False, show_strip=True, show_banner=True, show_tap=False, strip_stats=None,
+    def setup(self, compact=False, show_strip=True, show_tap=False, strip_stats=None,
               overlay=None, radius=None, tap_bottom=0, background=CANVAS):
         """How this panel is drawn in the current layout (layouts.py):
         compact - a small inset (thin strip, short labels); show_strip - the
-        LIVE row along the top; show_banner - the alarm in that strip (some
-        layouts show it as a bar of their own); show_tap - the card reader's
+        LIVE row along the top; show_tap - the card reader's
         pill, bottom-right; strip_stats - [(label, () -> value, dot color)]
         after the camera's name; overlay - layouts.FullOverlay, drawn over
         the video; radius - corner rounding (0 = square); tap_bottom - room
         kept under the pill; background - what's behind the rounded corners."""
         self.compact = compact
         self.show_strip = show_strip
-        self.show_banner = show_banner
         self.show_tap = show_tap and self.direction == "entry"
         self.strip_stats = strip_stats
         self.overlay = overlay
@@ -722,20 +698,9 @@ class _Feed:
         self.background = background
 
     def strip_height(self):
-        if not self.show_strip and not self.banner:
+        if not self.show_strip:
             return 0
         return round(self.m._strip_height() * (0.62 if self.compact else 1))
-
-    @property
-    def alert(self):
-        """The alarm banner, if it's about this camera."""
-        alert = self.m._alert
-        return alert if alert and alert.get("direction", "entry") == self.direction else None
-
-    @property
-    def banner(self):
-        """The alarm, if it's about this camera and shows in its own strip."""
-        return self.alert if self.show_banner else None
 
     def refresh(self):
         # The camera hasn't delivered a new frame since the last one drawn
@@ -770,10 +735,9 @@ class _Feed:
 
     def _draw_key(self, number):
         """Everything baked into the drawn picture: the frame, the panel's
-        size, the alarm color of the strip, and (Full camera) whether its
-        person card has a band behind it."""
-        banner = self.banner
-        return (number, self.panel_size(), self.strip_height(), banner["kind"] if banner else None,
+        size, the strip, and (Full camera) whether its person card has a
+        band behind it."""
+        return (number, self.panel_size(), self.strip_height(),
                 bool(self.m._log_entries) if self.overlay is not None else None)
 
     def panel_size(self):
@@ -782,7 +746,7 @@ class _Feed:
 
     def compose_panel(self, frame=None):
         """The whole video panel as one image, filling the canvas: dark body,
-        the top strip (filled with the alarm color while a banner shows), and
+        the top strip, and
         the live frame (OpenCV BGR) filling the area below it (cropped a
         little if its shape differs from the panel's - see MAX_FEED_CROP) -
         then the corners rounded off. Returns (image, panel rect, frame
@@ -835,8 +799,7 @@ class _Feed:
         if placement is None:
             cv2.rectangle(panel, (0, 0), (canvas_w - 1, canvas_h - 1), _rgb(INK), -1)
         if strip_h:
-            strip_color = ALERTS[self.banner["kind"]]["color"] if self.banner else INK
-            cv2.rectangle(panel, (0, 0), (canvas_w - 1, strip_h - 1), _rgb(strip_color), -1)
+            cv2.rectangle(panel, (0, 0), (canvas_w - 1, strip_h - 1), _rgb(INK), -1)
         if self.overlay is not None:
             self.overlay.paint(self, panel)
         radius = self.m.VIDEO_PANEL_CORNER_RADIUS if self.radius is None else self.radius
@@ -888,10 +851,9 @@ class _Feed:
         )
 
     def draw_overlays(self, rect):
-        """Everything drawn over the picture, on every redraw (so a banner's
-        appear/disappear timing needs no redraw call of its own): the top
-        strip, the card reader's pill, and the layout's own overlay."""
-        if self.show_strip or self.banner:
+        """Everything drawn over the picture, on every redraw: the top strip,
+        the card reader's pill, and the layout's own overlay."""
+        if self.show_strip:
             self.draw_strip(rect)
         if self.show_tap:
             self.draw_tap()
@@ -926,10 +888,8 @@ class _Feed:
         self.text(x1 - width + pad_x + icon_w, cy, text, SEMI_HEAVY, font_px, "white")
 
     def draw_strip(self, rect):
-        """The top strip's contents - either the LIVE row (a square status
-        dot, LIVE / NO SIGNAL, which camera, the layout's counters and the
-        caption) or the alarm banner's icon, title, subtitle, speaker mark
-        and time."""
+        """The top strip's LIVE row: a square status dot, LIVE / NO SIGNAL,
+        which camera, the layout's counters and the caption."""
         m = self.m
         s = m._s
         k = 0.62 if self.compact else 1  # the small inset's strip is thinner
@@ -937,38 +897,6 @@ class _Feed:
         strip_h = self.strip_height()
         cy = panel_y + strip_h / 2
         x = panel_x + m._px(26 * k)
-        alert_state = self.banner
-        if alert_state:
-            alert = ALERTS[alert_state["kind"]]
-            glyph = _icon(alert["icon"])
-            if glyph:
-                self.text(x, cy, glyph, ICON_FONT_BOLD, 36 * k * s["strip"] / 64, "white")
-                x += m._px((36 * s["strip"] / 64 + 16) * k)
-            # Right side first - the time always shows, the speaker mark when
-            # there's room - so the title and subtitle fit into what's left
-            # (a half-width panel, with two cameras, has far less).
-            right_x = panel_x + panel_w - m._px(26)
-            time_id = self.text(right_x, cy, alert_state["time"], FONT_MONO_MEDIUM, 16, "white", anchor="e")
-            right_x = self.canvas.bbox(time_id)[0] - m._px(12)
-            speaker = _icon("speaker-high")
-            if speaker and right_x - x > m._px(520):
-                speaker_id = self.text(right_x, cy, speaker, ICON_FONT_BOLD, 28 * s["strip"] / 64, "white", anchor="e")
-                right_x = self.canvas.bbox(speaker_id)[0] - m._px(16)
-            title = alert["title"] + (" · EXIT" if self.direction == "exit" else "")
-            # The title's size steps down until it fits, then is shortened if
-            # it still doesn't.
-            title_px = round(s["banner_title"] * k)
-            while title_px > 12 and m._tkfont(SEMI_HEAVY, title_px).measure(title) > right_x - x - m._px(8):
-                title_px -= 2
-            title = _ellipsize(m._tkfont(SEMI_HEAVY, title_px), title, right_x - x - m._px(8))
-            title_id = self.text(x, cy, title, SEMI_HEAVY, title_px, "white")
-            x = self.canvas.bbox(title_id)[2] + m._px(16)
-            sub_font = m._tkfont(FONT, s["banner_sub"])
-            sub = _ellipsize(sub_font, alert_state.get("sub") or alert["sub"], right_x - x)
-            if sub and right_x - x > m._px(40) and not self.compact:
-                self.text(x, cy, sub, FONT, s["banner_sub"], "white")
-            return
-
         live = not self.showing_no_camera
         dot = m._px(10 * k)
         word_px = 13 if self.compact else 16
@@ -1302,7 +1230,6 @@ class GateMonitorWindow:
     CAMERA_GRACE_SECONDS = 3.0
     MAX_LOG_ROWS = 60
     REBUILD_ROWS = 25  # rows drawn when the Split view is (re)built
-    ALERT_DISPLAY_MS = 6000
 
     FAILURE_HEADLINES = {
         "not_registered": "Not registered",
@@ -1384,7 +1311,6 @@ class GateMonitorWindow:
         self._verify_swap = None
         self._view = None  # the current layout's view (layouts.py)
         self._layout_menu = None  # the Layout menu, while open
-        self._alert_key = None  # the alarm the view last heard about
         self._in_frame_text = "0"
         # The card reader's pill on the entrance camera (_Feed.draw_tap).
         self._tap = {"text": "Tap a card", "icon": "identification-card", "color": INK}
@@ -1461,10 +1387,10 @@ class GateMonitorWindow:
         self._seen_log_ids = set()
         self._log_entries = []  # newest first; each keeps its own row widgets and thumbnails (_add_log_row)
         self._log_placeholder = None  # "Earlier events appear here." while the list is empty
+        # {"count", "previous"} while one scan answer's new faces are logged
+        # (_render_recognitions) - the layout draws them once, together.
+        self._log_batch = None
         self.stats = {"entries": 0, "exits": 0, "unknown": 0, "spoof": 0, "occlusion": 0}
-        # {"kind": ..., "time": ..., "sub": ..., "direction": ...} while the
-        # alarm banner shows - on the panel of the camera it's about.
-        self._alert = None
         # Settings page: "Alert on suspected fake face" - on until the
         # backend says otherwise (see set_alert_settings).
         self._alert_spoof = True
@@ -1477,7 +1403,6 @@ class GateMonitorWindow:
         # Once per covered person - kept per camera (their boxes are in
         # different pictures).
         self._covered_faces = {"entry": CoveredFaces(), "exit": CoveredFaces()}
-        self._alert_hide_job = None
         self._card_reset_job = None
         self._card_images = {}
         self._last_card_id = None
@@ -2023,8 +1948,6 @@ class GateMonitorWindow:
         if self._inset_big not in self._feeds:
             self._inset_big = "entry"
         self._view = layouts.VIEWS[self._layout](self, self._body)
-        self._alert_key = self._alert_state_key()
-        self._view.on_alert(self._alert)
         self._refresh_layout_button()
 
     def _attach_feed(self, direction, parent, background=CANVAS, **options):
@@ -2111,10 +2034,6 @@ class GateMonitorWindow:
         if key == "today":
             return str(self.stats["entries"] + self.stats["exits"])
         return str(self.stats[key])
-
-    def _alert_state_key(self):
-        alert = self._alert
-        return None if not alert else (alert["kind"], alert["time"], alert.get("direction"), alert.get("sub"))
 
     def _build_log_panel(self, parent):
         s = self._s
@@ -2743,7 +2662,7 @@ class GateMonitorWindow:
 
     def set_alert_settings(self, alerts):
         """alerts: from the backend (Settings > Alerts) - "spoof": whether a
-        suspected fake gets the alarm banner and sound; "unknown_sound",
+        suspected fake gets the alarm sound; "unknown_sound",
         "covered_sound", "not_enrolled_sound": whether those play their sound."""
         self._queue.put(("alert_settings", alerts))
 
@@ -3413,54 +3332,62 @@ class GateMonitorWindow:
         if tracker.new_arrivals(covered) and self._sound_on["covered"]:
             self._sounds.play("covered")
 
-        for item in recognitions:
-            log_id = item.get("log_id")
-            is_new_event = bool(log_id) and not item.get("deduped") and log_id not in self._seen_log_ids
-            if not is_new_event:
-                continue
-            self._seen_log_ids.add(log_id)
-            item.setdefault("direction", direction)
-            if direction == "exit" and not item["matched"] and not item.get("refused_not_enrolled"):
-                self.exit_stats["spoof" if item.get("spoof_suspected") else "unknown"] += 1
-            if item.get("spoof_suspected"):
-                self.stats["spoof"] += 1
-                # Still counted and logged either way - the Settings page's
-                # "Alert on suspected fake face" only silences the alarm.
-                if self._alert_spoof:
-                    self._show_alert_banner("spoof", direction=direction)
-                    self._sounds.play("spoof")
-            elif item.get("occlusion_suspected"):
-                # Only reached by an older backend - covered faces no longer
-                # come with a log_id (see IdentifyView._occlusion_prompt), so
-                # the face's own "PLEASE UNCOVER YOUR FACE" label is all they get.
-                self.stats["occlusion"] += 1
-            elif item.get("refused_not_enrolled"):
-                # A known student refused (not enrolled this semester) - not an
-                # Unknown, so no Unknown alarm; its own "uh-oh" sound instead.
-                if self._sound_on["not_enrolled"]:
-                    self._sounds.play("not_enrolled")
-            elif item["matched"]:
-                self.stats["exits" if direction == "exit" else "entries"] += 1
-            else:
-                # An unknown face leaving is still someone unregistered who
-                # was inside - same alarm, on the exit camera's panel.
-                self.stats["unknown"] += 1
-                if item.get("repeated_unknown"):
-                    count = item.get("repeated_unknown_count")
-                    sub = f"Seen {count} times at this gate recently — check this person" if count else None
-                    self._show_alert_banner("repeated", sub, direction=direction)
-                else:
-                    self._show_alert_banner("unknown", direction=direction)
-                if self._sound_on["unknown"]:
-                    self._sounds.play("unknown")
-            # The face as the camera saw it, for the Verify wall's LIVE tile.
-            item["live_image"] = self._crop_live_face(feed, item, image_size)
-            self._push_log_entry(item)
+        # Every new face of this answer goes into the log first, then the
+        # layout draws them all at once - two people walking in together cost
+        # one redraw, not two back to back (the video stalls for each).
+        self._log_batch = {"count": 0}
+        try:
+            for item in recognitions:
+                self._log_new_event(item, direction, feed, image_size)
+        finally:
+            batch, self._log_batch = self._log_batch, None
+            if batch["count"] and self._view is not None:
+                self._view.on_new_entries(batch.get("previous"), batch["count"])
 
         self._refresh_stat_labels()
         self._refresh_exit_counts()
         if self._student is not None and direction == "entry":
             self._student.update_recognitions(recognitions, image_size)
+
+    def _log_new_event(self, item, direction, feed, image_size):
+        """One face of a scan answer, if it's a new event (not the same
+        person still in view): counted, its sound played, logged."""
+        log_id = item.get("log_id")
+        is_new_event = bool(log_id) and not item.get("deduped") and log_id not in self._seen_log_ids
+        if not is_new_event:
+            return
+        self._seen_log_ids.add(log_id)
+        item.setdefault("direction", direction)
+        if direction == "exit" and not item["matched"] and not item.get("refused_not_enrolled"):
+            self.exit_stats["spoof" if item.get("spoof_suspected") else "unknown"] += 1
+        # No banner across the camera for an Unknown or a spoof any more -
+        # its sound, the counters and the live log row say it.
+        if item.get("spoof_suspected"):
+            self.stats["spoof"] += 1
+            # Still counted and logged either way - the Settings page's
+            # "Alert on suspected fake face" only silences its sound.
+            if self._alert_spoof:
+                self._sounds.play("spoof")
+        elif item.get("occlusion_suspected"):
+            # Only reached by an older backend - covered faces no longer
+            # come with a log_id (see IdentifyView._occlusion_prompt), so
+            # the face's own "PLEASE UNCOVER YOUR FACE" label is all they get.
+            self.stats["occlusion"] += 1
+        elif item.get("refused_not_enrolled"):
+            # A known student refused (not enrolled this semester) - not an
+            # Unknown; its own "uh-oh" sound.
+            if self._sound_on["not_enrolled"]:
+                self._sounds.play("not_enrolled")
+        elif item["matched"]:
+            self.stats["exits" if direction == "exit" else "entries"] += 1
+        else:
+            # An unknown face leaving is still someone unregistered who was inside.
+            self.stats["unknown"] += 1
+            if self._sound_on["unknown"]:
+                self._sounds.play("unknown")
+        # The face as the camera saw it, for the Verify wall's LIVE tile.
+        item["live_image"] = self._crop_live_face(feed, item, image_size)
+        self._push_log_entry(item)
 
     def _crop_live_face(self, feed, item, image_size):
         """The face, cut from the camera's latest picture with a margin (a
@@ -3491,8 +3418,7 @@ class GateMonitorWindow:
     def _undo_unknowns(self, log_ids):
         """The backend undid these Unknown entries - the same face was just
         recognized (see IdentifyView._correct_recent_unknowns). Takes their
-        rows out of the live log, counts them out of Unknown today, and
-        drops an Unknown alarm banner that was about them."""
+        rows out of the live log and counts them out of Unknown today."""
         removed = [entry for entry in self._log_entries if entry.get("log_id") in log_ids]
         if not removed:
             return
@@ -3502,29 +3428,7 @@ class GateMonitorWindow:
             self._view.on_entries_removed(removed, featured_before)
         unknowns = sum(1 for entry in removed if entry["kind"] == "unknown")
         self.stats["unknown"] = max(0, self.stats["unknown"] - unknowns)
-        if unknowns and self._alert and self._alert.get("kind") in ("unknown", "repeated"):
-            if self._alert_hide_job:
-                self.window.after_cancel(self._alert_hide_job)
-            self._hide_alert_banner()
         self._refresh_stat_labels()
-
-    def _show_alert_banner(self, kind, sub=None, direction="entry"):
-        """Docks the alarm banner across the top of the video panel of the
-        camera it's about - fires once per genuinely new unknown-face or spoof
-        event (the same log_id dedup the stats/log rely on), not on every
-        ~0.2s poll while the person is still in frame. Just sets state here -
-        _Feed.draw_overlays, called on every video refresh tick, draws it."""
-        self._alert = {"kind": kind, "time": datetime.now().strftime("%I:%M:%S %p"), "sub": sub,
-                       "direction": direction}
-        if self._alert_hide_job:
-            self.window.after_cancel(self._alert_hide_job)
-        self._alert_hide_job = self.window.after(self.ALERT_DISPLAY_MS, self._hide_alert_banner)
-
-    def _hide_alert_banner(self):
-        self._alert_hide_job = None
-        self._alert = None
-        # No explicit redraw needed - _update_video's own timer picks this up
-        # and simply stops drawing the banner on its next tick.
 
     def _refresh_stat_labels(self):
         if self._view is not None:
@@ -3575,8 +3479,12 @@ class GateMonitorWindow:
         for dropped in self._log_entries[self.MAX_LOG_ROWS:]:
             self._destroy_log_row(dropped)
         self._log_entries = self._log_entries[: self.MAX_LOG_ROWS]
-        if self._view is not None:
-            self._view.on_new_entry(previous)
+        batch = self._log_batch
+        if batch is not None:  # one scan answer's faces: drawn together when it's done (_render_recognitions)
+            batch["count"] += 1
+            batch.setdefault("previous", previous)
+        elif self._view is not None:
+            self._view.on_new_entries(previous, 1)
 
     def _render_after_hours(self, after_hours):
         """The header pill: ENTRY during opening hours, a caution AFTER HOURS
@@ -3645,6 +3553,11 @@ class GateMonitorWindow:
                 details=item.get("details"),
             )
         else:
+            # Settings: "Alert on repeated unknown faces" - the same stranger
+            # keeps coming back (this used to be a banner over the camera).
+            if item.get("repeated_unknown"):
+                count = item.get("repeated_unknown_count")
+                extra += f" · seen {count} times recently" if count else " · seen here before"
             push(
                 kind="unknown", name="Unknown", id_text="No ID on file", time=timestamp,
                 word="UNKNOWN · EXIT" if leaving else None, feature_word=f"UNKNOWN{at_exit}",
@@ -3862,15 +3775,6 @@ class GateMonitorWindow:
         if self._closed:
             return
         started = time.perf_counter()
-        # The alarm started or ended: layouts that show it as a bar of their
-        # own (Verify wall, Entrance + Exit) hear about it here.
-        alert_key = self._alert_state_key()
-        if alert_key != self._alert_key and self._view is not None:
-            self._alert_key = alert_key
-            try:
-                self._view.on_alert(self._alert)
-            except Exception:
-                traceback.print_exc()
         for feed in list(self._feeds.values()):
             try:
                 if not feed.canvas.winfo_exists():

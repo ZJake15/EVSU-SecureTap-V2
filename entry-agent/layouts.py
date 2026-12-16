@@ -27,7 +27,7 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageOps, ImageTk
 
 from ui import (
-    ALERTS, BRASS, CANVAS, CAUTION, COND_BOLD, COND_HEAVY, DANGER, FONT, FONT_MONO, FONT_MONO_MEDIUM,
+    BRASS, CANVAS, CAUTION, COND_BOLD, COND_HEAVY, DANGER, FONT, FONT_MONO, FONT_MONO_MEDIUM,
     FONT_MONO_SEMIBOLD, ICON_FONT_BOLD, INK, INK_400, INK_600, KIND_COLORS, LINE, LOG_KINDS, SEMI_HEAVY, SURFACE,
     VERIFIED, WIDE_HEAVY, _ellipsize, _glyph_tile, _icon, _initials_avatar, _pil_font, _rounded_rect_points,
     details_line,
@@ -186,47 +186,9 @@ def bind_tree(widget, sequence, handler):
 # ---- shared pieces -----------------------------------------------------------------
 
 
-class BannerBar:
-    """The alarm as a bar of its own above the content - for the layouts whose
-    camera is small or shown twice (Verify wall, Entrance + Exit); the others
-    show it in the camera's own top strip."""
-
-    def __init__(self, m, parent, grid, name_camera=False):
-        s = m._s
-        self.name_camera = name_camera
-        self.frame = ctk.CTkFrame(parent, fg_color=CAUTION, corner_radius=8, height=s["banner_h"])
-        self.frame.grid(**grid)
-        self.frame.pack_propagate(False)
-        self.icon = m._icon_label(self.frame, "warning", s["banner_i"], "white")
-        self.icon.pack(side="left", padx=(20, 14))
-        self.title = m._label(self.frame, "", (SEMI_HEAVY, s["banner_t"]), "white")
-        self.title.pack(side="left", padx=(0, 14))
-        self.time = m._label(self.frame, "", (FONT_MONO_MEDIUM, 16), "white")
-        self.time.pack(side="right", padx=(0, 20))
-        m._icon_label(self.frame, "speaker-high", 24, "white").pack(side="right", padx=(14, 14))
-        self.sub = m._label(self.frame, "", (FONT, s["banner_s"]), "white", anchor="w")
-        self.sub.pack(side="left", fill="x", expand=True)
-        self.frame.grid_remove()
-
-    def update(self, alert):
-        if not alert:
-            self.frame.grid_remove()
-            return
-        spec = ALERTS[alert["kind"]]
-        self.frame.configure(fg_color=spec["color"])
-        self.icon.configure(text=_icon(spec["icon"]))
-        self.title.configure(text=spec["title"])
-        sub = alert.get("sub") or spec["sub"]
-        if self.name_camera:
-            sub = ("Exit camera — " if alert.get("direction") == "exit" else "Entrance camera — ") + sub
-        self.sub.configure(text=sub)
-        self.time.configure(text=alert["time"])
-        self.frame.grid()
-
-
 class _View:
-    """One layout: builds itself in `parent`, and is told when the log, the
-    counters or the alarm change. Rebuilt from scratch on a layout change."""
+    """One layout: builds itself in `parent`, and is told when the log or the
+    counters change. Rebuilt from scratch on a layout change."""
 
     is_split = False
 
@@ -248,8 +210,9 @@ class _View:
     def refresh_log(self):
         """The whole live log changed (built, or an Unknown undone)."""
 
-    def on_new_entry(self, previous):
-        """A new event is at the top of the log; `previous` was the newest."""
+    def on_new_entries(self, previous, count):
+        """`count` new events are at the top of the log (all the faces of one
+        scan answer, drawn together); `previous` was the newest before them."""
         self.refresh_log()
 
     def on_entries_removed(self, removed, featured_before):
@@ -266,13 +229,37 @@ class _View:
                 shown[key] = text
                 label.configure(text=text)
 
-    def on_alert(self, alert):
-        """The alarm banner started or ended (None)."""
-
     def destroy(self):
         self.frame.destroy()
 
     # Helpers -------------------------------------------------------------------
+
+    def reuse(self, entries, make):
+        """The widget for each of `entries`, in order: kept from the last
+        refresh where that entry was already drawn, made with make(entry)
+        where it's new, and the widgets of entries no longer shown destroyed.
+        Rebuilding every card for each new event took 0.5 s on the Entrance +
+        Exit layout (1.1 s for three faces at once) - CTk widgets are slow to
+        make and slower to destroy - and the video froze for all of it."""
+        kept = self.__dict__.setdefault("_kept", {})  # id(entry) -> (entry, widget)
+        wanted = {id(entry): entry for entry in entries}
+        for key in [key for key, (entry, _w) in kept.items() if wanted.get(key) is not entry]:
+            kept.pop(key)[1].destroy()
+        for entry in entries:
+            if id(entry) not in kept:
+                kept[id(entry)] = (entry, make(entry))
+        return [kept[id(entry)][1] for entry in entries]
+
+    def empty_note(self, parent, show, place):
+        """"Waiting for the first scan or tap…" while the log is empty."""
+        note = self.__dict__.get("_empty")
+        if show and note is None:
+            note = self.m._label(parent, "Waiting for the first scan or tap…", (FONT, 16), INK_600, anchor="w")
+            place(note)
+            self._empty = note
+        elif not show and note is not None:
+            note.destroy()
+            self._empty = None
 
     def padded(self):
         s = self.s
@@ -364,11 +351,14 @@ class SplitView(_View):
     def refresh_log(self):
         self.m._rebuild_log_list()
 
-    def on_new_entry(self, previous):
+    def on_new_entries(self, previous, count):
+        """The newest in the big card, drawn once - the rest of this batch
+        and the card it replaces go into the list as rows."""
         m = self.m
         m._show_featured_entry()
-        if previous is not None and previous in m._log_entries:
-            m._add_log_row(previous)
+        for entry in m._log_entries[1:count + 1]:  # the batch below the newest, then `previous`
+            if "_row" not in entry:
+                m._add_log_row(entry)
         m._refresh_log_placeholder()
 
     def on_entries_removed(self, removed, featured_before):
@@ -416,17 +406,15 @@ class VerifyView(_View):
         box.grid_columnconfigure(0, weight=1)
         box.grid_rowconfigure(2, weight=1)
         self.thin_stats(box).grid(row=0, column=0, sticky="w")
-        self.banner = BannerBar(m, box, dict(row=1, column=0, sticky="ew", pady=(s["gap"], 0)))
         self.content = ctk.CTkFrame(box, fg_color="transparent")
         self.content.grid(row=2, column=0, sticky="nsew", pady=(s["gap"], 0))
         self.swapped = m._verify_swap if m._verify_swap in m._feeds else None
         if self.swapped:
-            feed = m._attach_feed(self.swapped, self.content, show_banner=False, show_tap=self.swapped == "entry")
+            feed = m._attach_feed(self.swapped, self.content, show_tap=self.swapped == "entry")
             feed.canvas.place(relx=0, rely=0, relwidth=1, relheight=1)
         else:
             self.content.grid_columnconfigure((0, 1), weight=1, uniform="vcol")
             self.content.grid_rowconfigure((0, 1), weight=1, uniform="vrow")
-        self.cards = []
         self.build_pips()
 
     def build_pips(self):
@@ -469,20 +457,12 @@ class VerifyView(_View):
         if self.swapped:
             self.fill_mini()
             return
-        for card in self.cards:
-            card.destroy()
-        self.cards = []
         entries = m._log_entries[:4]
-        if not entries:
-            empty = m._label(self.content, "Waiting for the first scan or tap…", (FONT, 16), INK_600, anchor="w")
-            empty.grid(row=0, column=0, sticky="nw")
-            self.cards.append(empty)
-        for index, entry in enumerate(entries):
-            card = self.card(entry)
+        self.empty_note(self.content, not entries, lambda note: note.grid(row=0, column=0, sticky="nw"))
+        for index, card in enumerate(self.reuse(entries, self.card)):
             row, column = divmod(index, 2)
             card.grid(row=row, column=column, sticky="nsew", padx=(0, self.s["gap"]) if column == 0 else 0,
                       pady=(0, self.s["gap"]) if row == 0 else 0)
-            self.cards.append(card)
 
     def card(self, entry):
         m, s = self.m, self.s
@@ -600,9 +580,6 @@ class VerifyView(_View):
         m._label(text, "Click for all 4 cards", (FONT, 12), INK_600, anchor="w").pack(fill="x", anchor="w")
         bind_tree(frame, "<Button-1>", lambda _e: self.show_cards())
 
-    def on_alert(self, alert):
-        self.banner.update(alert)
-
 
 # ---- Full camera -----------------------------------------------------------------------
 
@@ -610,7 +587,7 @@ class VerifyView(_View):
 class FullOverlay:
     """What the Full camera layout floats over the video, painted into the
     camera panel each frame (ui._Feed calls paint, then draw): a see-through
-    stats bar along the top, the alarm under it, the newest person bottom-left
+    stats bar along the top, the newest person bottom-left
     and earlier people as a ticker along the bottom."""
 
     def __init__(self, m):
@@ -683,26 +660,6 @@ class FullOverlay:
         if right - cx > px(80):
             caption = _ellipsize(m._tkfont(FONT_MONO, s["cap"]), feed.caption, right - cx)
             feed.text(right, cy, caption, FONT_MONO, s["cap"], LINE, anchor="e")
-        # The alarm, right under the top bar.
-        alert = m._alert
-        if alert:
-            spec = ALERTS[alert["kind"]]
-            top, bh = y + px(s["f_top"]), px(s["f_banner"])
-            canvas.create_rectangle(x, top, x + width, top + bh, fill=spec["color"], outline="")
-            by, bx = top + bh / 2, x + px(s["pad"])
-            glyph = _icon(spec["icon"])
-            if glyph:
-                item = feed.text(bx, by, glyph, ICON_FONT_BOLD, s["f_banner_t"], "white")
-                bx = canvas.bbox(item)[2] + px(16)
-            prefix = "EXIT · " if alert.get("direction") == "exit" else ""
-            item = feed.text(bx, by, prefix + spec["title"], SEMI_HEAVY, s["f_banner_t"], "white")
-            bx = canvas.bbox(item)[2] + px(16)
-            time_item = feed.text(x + width - px(s["pad"]), by, alert["time"], FONT_MONO_MEDIUM, 16, "white",
-                                  anchor="e")
-            room = canvas.bbox(time_item)[0] - px(24) - bx
-            if room > px(40):
-                feed.text(bx, by, _ellipsize(m._tkfont(FONT, s["banner_s"]), alert.get("sub") or spec["sub"], room),
-                          FONT, s["banner_s"], "white")
         entries = m._log_entries
         if entries:
             self.draw_card(feed, rect, entries[0])
@@ -794,9 +751,9 @@ class FullView(_View):
         self.overlay = FullOverlay(self.m)
         box = ctk.CTkFrame(self.frame, fg_color=INK, corner_radius=0)
         box.pack(fill="both", expand=True)
-        self.mount_feeds(box, dict(show_strip=False, show_banner=False, overlay=self.overlay, radius=0,
+        self.mount_feeds(box, dict(show_strip=False, overlay=self.overlay, radius=0,
                                    tap_bottom=s["tick_h"] + 16, background=INK),
-                         inset_side="ne", inset_offset=s["f_top"] + s["f_banner"] + 16, inset_scale=1)
+                         inset_side="ne", inset_offset=s["f_top"] + 16, inset_scale=1)
 
 
 # ---- Filmstrip -------------------------------------------------------------------------
@@ -817,23 +774,14 @@ class FilmView(_View):
         self.mount_feeds(feed_box)
         self.strip = ctk.CTkFrame(box, fg_color="transparent", height=s["film_h"])
         self.strip.grid(row=2, column=0, sticky="ew")
-        self.strip.grid_propagate(False)
-        self.cards = []  # the row runs on past the right edge - there's always more
+        self.strip.grid_propagate(False)  # the row runs on past the right edge - there's always more
 
     def refresh_log(self):
         m, s = self.m, self.s
-        for card in self.cards:
-            card.destroy()
-        self.cards = []
         entries = m._log_entries[: (9 if s["film_w"] > 180 else 8)]
-        if not entries:
-            empty = m._label(self.strip, "Waiting for the first scan or tap…", (FONT, 16), INK_600)
-            empty.place(x=0, y=0)
-            self.cards.append(empty)
-        for index, entry in enumerate(entries):
-            card = self.card(entry)
+        self.empty_note(self.strip, not entries, lambda note: note.place(x=0, y=0))
+        for index, card in enumerate(self.reuse(entries, self.card)):
             card.place(x=m._px(index * (s["film_w"] + s["film_gap"])), y=0)
-            self.cards.append(card)
 
     def card(self, entry):
         m, s = self.m, self.s
@@ -882,7 +830,6 @@ class DualView(_View):
         box = self.padded()
         box.grid_columnconfigure(0, weight=1)
         box.grid_rowconfigure(3, weight=1)
-        self.banner = BannerBar(m, box, dict(row=0, column=0, sticky="ew", pady=(0, s["gap"])), name_camera=True)
         self.feeds = ctk.CTkFrame(box, fg_color="transparent", height=s["dual_h"])
         self.feeds.grid(row=1, column=0, sticky="ew")
         self.feeds.grid_propagate(False)
@@ -895,7 +842,6 @@ class DualView(_View):
         self.rows = ctk.CTkFrame(box, fg_color="transparent")
         self.rows.grid(row=3, column=0, sticky="nsew")
         self.rows.grid_columnconfigure((0, 1), weight=1, uniform="mrow")
-        self.row_widgets = []
 
     def mount(self):
         m, s = self.m, self.s
@@ -903,23 +849,19 @@ class DualView(_View):
         if m._dual_mode == "big" and "exit" in m._feeds:
             big = m._inset_big
             small = "exit" if big == "entry" else "entry"
-            main = m._attach_feed(big, self.feeds, show_banner=False, show_tap=big == "entry",
-                                  strip_stats=self.strip_stats(big))
+            main = m._attach_feed(big, self.feeds, show_tap=big == "entry", strip_stats=self.strip_stats(big))
             main.canvas.place(relx=0, rely=0, relwidth=1, relheight=1)
             # Top-right under the LIVE strip - the card pill has the bottom-right.
-            inset = m._attach_feed(small, self.feeds, compact=True, show_banner=False, show_tap=False,
-                                   background=INK)
+            inset = m._attach_feed(small, self.feeds, compact=True, show_tap=False, background=INK)
             inset.canvas.place(relx=1, rely=0, x=-m._px(16), y=m._px(s["strip"] + 16), anchor="ne",
                                width=m._px(s["inset_w"]), height=m._px(s["inset_h"]))
             inset.canvas.tk.call("raise", inset.canvas._w)
             inset.on_click = self.swap_inset
             return
-        entry = m._attach_feed("entry", self.feeds, show_banner=False, show_tap=True,
-                               strip_stats=self.strip_stats("entry"))
+        entry = m._attach_feed("entry", self.feeds, show_tap=True, strip_stats=self.strip_stats("entry"))
         entry.canvas.place(relx=0, rely=0, relwidth=0.5, relheight=1, width=-half_gap)
         if "exit" in m._feeds:
-            exit_feed = m._attach_feed("exit", self.feeds, show_banner=False, show_tap=False,
-                                       strip_stats=self.strip_stats("exit"))
+            exit_feed = m._attach_feed("exit", self.feeds, show_tap=False, strip_stats=self.strip_stats("exit"))
             exit_feed.canvas.place(relx=0.5, rely=0, relwidth=0.5, relheight=1, x=half_gap, width=-half_gap)
             return
         # A plain Tk frame holds it: CTk widgets refuse a width in place().
@@ -964,19 +906,11 @@ class DualView(_View):
 
     def refresh_log(self):
         m, s = self.m, self.s
-        for widget in self.row_widgets:
-            widget.destroy()
-        self.row_widgets = []
         entries = m._log_entries[:8]
-        if not entries:
-            empty = m._label(self.rows, "Waiting for the first scan or tap…", (FONT, 16), INK_600)
-            empty.grid(row=0, column=0, sticky="w")
-            self.row_widgets.append(empty)
-        for index, entry in enumerate(entries):
+        self.empty_note(self.rows, not entries, lambda note: note.grid(row=0, column=0, sticky="w"))
+        for index, widget in enumerate(self.reuse(entries, self.row)):
             row, column = divmod(index, 2)
-            widget = self.row(entry)
             widget.grid(row=row, column=column, sticky="ew", padx=(0, s["gap"]) if column == 0 else 0, pady=(0, 8))
-            self.row_widgets.append(widget)
 
     def row(self, entry):
         m, s = self.m, self.s
@@ -1010,12 +944,6 @@ class DualView(_View):
                  anchor="w", fg_color=bg).pack(fill="x", anchor="w", pady=(3, 0))
         return outer
 
-    def on_alert(self, alert):
-        s = self.s
-        self.banner.update(alert)
-        # The banner takes its room from the cameras, not the log.
-        self.feeds.configure(height=s["dual_h"] - (s["banner_h"] + s["gap"] if alert else 0))
-
 
 # ---- Compact rail ----------------------------------------------------------------------
 
@@ -1046,24 +974,33 @@ class RailView(_View):
 
     def refresh_log(self):
         m, s = self.m, self.s
-        for avatar in self.avatars:
-            avatar.destroy()
-        self.avatars = []
-        size = s["av"]
-        for index, entry in enumerate(m._log_entries[: s["rail_n"]]):
-            cell = ctk.CTkFrame(self.rail, fg_color=SURFACE, corner_radius=0, cursor="hand2")
+        self.avatars = self.reuse(m._log_entries[: s["rail_n"]], self.avatar)
+        for cell in self.avatars:  # newest at the top: repacked in order
+            cell.pack_forget()
+        for cell in self.avatars:
             cell.pack(pady=(0, s["rail_gap"]))
-            image = cached(entry, ("ring", m._px(size)), lambda e=entry: self.ring_image(e, m._px(size)))
-            m._label(cell, "", image=ctk_image(image, size, size), fg_color=SURFACE).pack()
-            m._label(cell, hm(entry), (FONT_MONO_MEDIUM, 13), INK_600, fg_color=SURFACE).pack(pady=(4, 0))
-            bind_tree(cell, "<Button-1>", lambda _e, i=index: self.open(i))
-            bind_tree(cell, "<Enter>", lambda _e, i=index: self.open(i))
-            self.avatars.append(cell)
         if self.popup is not None:
             self.popup.destroy()
             self.popup = None
         if self.avatars:
             self.frame.after(50, lambda: self.open(0))
+
+    def avatar(self, entry):
+        m, s = self.m, self.s
+        size = s["av"]
+        cell = ctk.CTkFrame(self.rail, fg_color=SURFACE, corner_radius=0, cursor="hand2")
+        image = cached(entry, ("ring", m._px(size)), lambda: self.ring_image(entry, m._px(size)))
+        m._label(cell, "", image=ctk_image(image, size, size), fg_color=SURFACE).pack()
+        m._label(cell, hm(entry), (FONT_MONO_MEDIUM, 13), INK_600, fg_color=SURFACE).pack(pady=(4, 0))
+        bind_tree(cell, "<Button-1>", lambda _e: self.open_entry(entry))
+        bind_tree(cell, "<Enter>", lambda _e: self.open_entry(entry))
+        return cell
+
+    def open_entry(self, entry):
+        """open() for that entry's avatar, wherever it has moved to since."""
+        index = next((i for i, other in enumerate(self.m._log_entries[: len(self.avatars)]) if other is entry), None)
+        if index is not None:
+            self.open(index)
 
     def ring_image(self, entry, size):
         """A round photo inside a ring of the event's color."""

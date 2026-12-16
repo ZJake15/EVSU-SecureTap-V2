@@ -376,10 +376,10 @@ currently in frame.
     cuts off a gentler one; a gentler one never cuts off a more urgent one.
     Each can be switched off in Settings › Alerts (`alert_spoof`,
     `alert_unknown_sound`, `alert_covered_sound`, `alert_not_enrolled_sound`);
-    a missing .wav falls back to plain beeps. A covered face gets no banner —
-    covering your face isn't inherently adversarial the way a spoof attempt
-    is, so the label on the face itself is the prompt, and the live view is
-    never blocked for it — and its soft sound plays **once per person**: since
+    a missing .wav falls back to plain beeps. A covered face gets only the
+    label on the face itself as the prompt — covering your face isn't
+    inherently adversarial the way a spoof attempt is — and its soft sound
+    plays **once per person**: since
     covered faces carry no log_id, the gate monitor treats a covered box near
     one seen in the last 3 s as the same person (`CoveredFaces`). It is also **not
     logged or counted** — it never appears in the live log, the dashboard's
@@ -489,8 +489,7 @@ in after the gate monitor started can be chosen without a restart.
   an EXITS counter. Each camera has its own scan loop, its own backend
   connection, and its own Cameras-page stream (`entry-agent/main.py`). There is
   one live log: an exit reads `EXIT`, an unknown or spoof at the exit reads
-  `UNKNOWN · EXIT` / `SPOOF · EXIT`, and the alarm banner shows on the panel of
-  the camera it's about. The student display stays at the entrance only.
+  `UNKNOWN · EXIT` / `SPOOF · EXIT`. The student display stays at the entrance only.
 - **Two card readers.** The readers type like keyboards, so the gate monitor
   can't tell from the typing which one was tapped; Windows' raw input can
   (`entry-agent/card_readers.py`): it reports each key press with the device
@@ -1487,13 +1486,13 @@ text>" as their school or office. The server leaves out what's switched off
 so the gates follow a change within a few seconds. Admin only.
 
 **Alerts.** "Alert on suspected fake face" only silences the gate monitor's
-banner and sound — the event is still counted and logged. "Sound for unknown
+sound — the event is still counted and logged. "Sound for unknown
 faces", "Sound for covered faces" and "Sound for refused students (not
-enrolled)" switch off just that sound; the box, banner and log row still show
+enrolled)" switch off just that sound; the box and log row still show
 (§2.1 step 11 describes each sound). "Alert on repeated
 unknown faces" makes the backend count how many times the same unrecognized
 face has been logged at that gate within the set minutes; once it reaches the
-set number, the gate monitor shows a "SAME UNKNOWN PERSON AGAIN" banner.
+set number, that Unknown's live-log row reads "seen N times recently".
 
 **Ask-for-card range (fake-face check).** When the fake-face score is just
 under its limit — within this range — the face is matched as normal and, if it
@@ -1572,9 +1571,8 @@ owns the Tk root, so closing it ends the process.
     CONFIRM" = ambiguous match or, for a confusable-pair-forced tiebreak
     specifically, "TAP CARD · LOOKALIKE CHECK" (§5.8) so it doesn't read as an
     ordinary uncertain match, gray "Checking…" = not yet confirmed. A newly
-    confirmed unknown person or spoof also sounds its own alarm and replaces the
-    top strip with an amber UNKNOWN PERSON / red SPOOF SUSPECTED banner for 6
-    seconds; a covered face gets no banner, only a soft sound once per person,
+    confirmed unknown person or spoof also sounds its own alarm (nothing is
+    laid over the video for it); a covered face gets only a soft sound once per person,
     and a refused not-enrolled student its own "uh-oh" sound (§2.1 step 11). **No
     camera connected** shows its own panel state — "No camera connected — card
     taps still work. Connecting a camera resumes automatically." — instead of a

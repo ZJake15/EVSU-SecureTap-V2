@@ -333,8 +333,8 @@ GUIDE_LOG = (
     ("entry", "Recognized - let in."),
     ("exit", "Recognized at the exit camera - leaving."),
     ("card", "Card accepted. With BY HAND: let in with Find person - recorded under the guard on duty."),
-    ("unknown", "Face not recognized - check this person and ask for their ID. \"SAME UNKNOWN PERSON AGAIN\" "
-                "means they keep coming back."),
+    ("unknown", "Face not recognized - check this person and ask for their ID. \"seen N times recently\" "
+                "on the row means they keep coming back."),
     ("spoof", "A photo or screen held to the camera - not a live face. Stop the person."),
     ("covered", "Mouth or nose covered - ask them to uncover. Not logged, no alarm."),
     ("card_rejected", "Card not registered, or the person was deactivated."),
